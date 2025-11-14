@@ -103,6 +103,15 @@ const Index = () => {
   };
 
   const handleGetStats = async () => {
+    if (!statsSiteId.trim()) {
+      toast({
+        title: "Validation Error",
+        description: "Please enter a site ID",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoadingStats(true);
     try {
       const params = new URLSearchParams({
