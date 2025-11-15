@@ -1,6 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { Activity, Users, Eye, TrendingUp } from "lucide-react";
+import { Activity, Users, Eye, TrendingUp, Download } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface TopPath {
   path: string;
@@ -22,6 +24,52 @@ interface AnalyticsDashboardProps {
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 export const AnalyticsDashboard = ({ stats }: AnalyticsDashboardProps) => {
+  const { toast } = useToast();
+
+  const exportToCSV = () => {
+    if (!stats) return;
+    
+    const csvData = [
+      ['Metric', 'Value'],
+      ['Site ID', stats.site_id],
+      ['Date', stats.date],
+      ['Total Views', stats.total_views.toString()],
+      ['Unique Users', stats.unique_users.toString()],
+      [''],
+      ['Path', 'Views'],
+      ...stats.top_paths.map(p => [p.path, p.views.toString()])
+    ];
+    
+    const csv = csvData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analytics-${stats.site_id}-${stats.date}.csv`;
+    a.click();
+    
+    toast({
+      title: "Export Complete",
+      description: "Analytics data exported as CSV",
+    });
+  };
+
+  const exportToJSON = () => {
+    if (!stats) return;
+    
+    const json = JSON.stringify(stats, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analytics-${stats.site_id}-${stats.date}.json`;
+    a.click();
+    
+    toast({
+      title: "Export Complete",
+      description: "Analytics data exported as JSON",
+    });
+  };
   if (!stats) {
     return (
       <Card className="col-span-full">
@@ -48,6 +96,17 @@ export const AnalyticsDashboard = ({ stats }: AnalyticsDashboardProps) => {
 
   return (
     <>
+      <div className="flex justify-end gap-2 mb-4">
+        <Button onClick={exportToCSV} variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export CSV
+        </Button>
+        <Button onClick={exportToJSON} variant="outline" size="sm">
+          <Download className="h-4 w-4 mr-2" />
+          Export JSON
+        </Button>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

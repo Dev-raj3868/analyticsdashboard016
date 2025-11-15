@@ -10,12 +10,19 @@ interface TopPath {
   views: number;
 }
 
+interface TimeSeriesDataPoint {
+  period: string;
+  views: number;
+  unique_users: number;
+}
+
 interface StatsResponse {
   site_id: string;
   date: string;
   total_views: number;
   unique_users: number;
   top_paths: TopPath[];
+  time_series?: TimeSeriesDataPoint[];
 }
 
 Deno.serve(async (req) => {
@@ -31,6 +38,7 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const siteId = url.searchParams.get('site_id');
     const date = url.searchParams.get('date');
+    const granularity = url.searchParams.get('granularity') || 'daily'; // 'hourly' or 'daily'
 
     // Validate required parameters
     if (!siteId) {
@@ -114,6 +122,40 @@ Deno.serve(async (req) => {
       .sort((a, b) => b.views - a.views)
       .slice(0, 10); // Top 10 paths
 
+    // Calculate time series data
+    let timeSeries: TimeSeriesDataPoint[] = [];
+    if (events.length > 0) {
+      const timeMap: Record<string, { views: number; users: Set<string> }> = {};
+      
+      events.forEach(event => {
+        let period: string;
+        const timestamp = new Date(event.timestamp);
+        
+        if (granularity === 'hourly') {
+          period = `${timestamp.toISOString().slice(0, 13)}:00`;
+        } else {
+          period = timestamp.toISOString().slice(0, 10);
+        }
+        
+        if (!timeMap[period]) {
+          timeMap[period] = { views: 0, users: new Set() };
+        }
+        
+        timeMap[period].views++;
+        if (event.user_id) {
+          timeMap[period].users.add(event.user_id);
+        }
+      });
+      
+      timeSeries = Object.entries(timeMap)
+        .map(([period, data]) => ({
+          period,
+          views: data.views,
+          unique_users: data.users.size
+        }))
+        .sort((a, b) => a.period.localeCompare(b.period));
+    }
+
     const endTime = performance.now();
     const duration = endTime - startTime;
 
@@ -124,7 +166,8 @@ Deno.serve(async (req) => {
       date: date || 'all',
       total_views: totalViews,
       unique_users: uniqueUsers,
-      top_paths: topPaths
+      top_paths: topPaths,
+      time_series: timeSeries
     };
 
     return new Response(
